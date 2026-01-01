@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoTag Editor - Add & Edit Image Geolocation Data</title>
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Leaflet.js for interactive maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- EXIF.js for reading EXIF data -->
+    <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+    
+    <!-- piexifjs for writing EXIF data -->
+    <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.min.js"></script>
+    
+    <!-- heic2any for HEIC conversion -->
+    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Upload Section -->
+        <section class="upload-section" id="uploadSection">
+            <div class="upload-box" id="uploadBox">
+                <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <h2>Drop images here or click to upload</h2>
+                <p>Supports JPG, PNG, WebP, and HEIC</p>
+                <p class="multiple-files-note">📁 Multiple files supported</p>
+                <input type="file" id="fileInput" accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,.heic" multiple hidden>
+            </div>
+        </section>
+
+        <!-- Editor Section (hidden initially) -->
+        <section class="editor-section" id="editorSection" style="display: none;">
+            <div class="editor-header">
+                <h2>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:24px;height:24px;vertical-align:middle;margin-right:8px;">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5"></path>
+                        <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                    GeoTag Editor
+                </h2>
+                <div class="header-buttons">
+                    <button class="btn btn-primary" id="writeExifBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                        </svg>
+                        Apply to Current
+                    </button>
+                    <button class="btn btn-primary" id="applyToAllBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                            <polyline points="7 3 7 8 15 8"></polyline>
+                            <circle cx="18" cy="5" r="3"></circle>
+                        </svg>
+                        Apply to All Images
+                    </button>
+                    <button class="btn btn-success" id="downloadBtn" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        Download
+                    </button>
+                    <button class="btn btn-primary" id="downloadAllBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        Download All
+                    </button>
+                    <button class="btn btn-secondary" id="addMoreBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        Add More Images
+                    </button>
+                    <button class="btn btn-secondary" id="backBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                        New Upload
+                    </button>
+                    <input type="file" id="addMoreInput" accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,.heic" multiple hidden>
+                </div>
+            </div>
+
+            <div class="editor-layout">
+                <!-- Left Panel: Image List -->
+                <div class="image-list-panel">
+                    <h3>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;vertical-align:middle;margin-right:6px;">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        Images (<span id="imageCount">0</span>)
+                    </h3>
+                    <div class="image-list" id="imageList"></div>
+                </div>
+
+                <!-- Right Side: GPS Location, Metadata, Map and Preview -->
+                <div class="main-content-area">
+                    <!-- Top Row: GPS Location and Metadata -->
+                    <div class="top-panels">
+                        <!-- GPS Location Panel -->
+                        <div class="gps-location-panel">
+                            <h3>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;vertical-align:middle;margin-right:6px;">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                    <circle cx="12" cy="10" r="3"></circle>
+                                </svg>
+                                GPS Location
+                            </h3>
+                            <div class="coordinate-inputs">
+                                <div class="input-group">
+                                    <label for="latInput">Latitude</label>
+                                    <input type="number" id="latInput" step="0.000001" placeholder="e.g., 22.599368">
+                                </div>
+                                <div class="input-group">
+                                    <label for="lngInput">Longitude</label>
+                                    <input type="number" id="lngInput" step="0.000001" placeholder="e.g., 72.817903">
+                                </div>
+                                <button class="btn btn-secondary" id="updateLocationBtn">Update Location</button>
+                            </div>
+                        </div>
+
+                        <!-- Metadata Panel -->
+                        <div class="metadata-panel-top">
+                            <h3>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;vertical-align:middle;margin-right:6px;">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="12" y1="18" x2="12" y2="12"></line>
+                                    <line x1="9" y1="15" x2="15" y2="15"></line>
+                                </svg>
+                                Metadata
+                            </h3>
+                            <div class="metadata-grid">
+                                <div class="input-group">
+                                    <label for="imageDescription">📍 Place Name</label>
+                                    <input type="text" id="imageDescription" placeholder="e.g., Petlad, Gujarat, India">
+                                </div>
+                                <div class="input-group">
+                                    <label for="dateTime">📅 Date & Time</label>
+                                    <input type="datetime-local" id="dateTime">
+                                </div>
+                                <!-- Hidden fields for EXIF compatibility -->
+                                <input type="hidden" id="altitude" value="">
+                                <input type="hidden" id="artist" value="">
+                                <input type="hidden" id="copyright" value="">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Row: Map and Preview -->
+                    <div class="bottom-panels">
+                        <!-- Map Panel -->
+                        <div class="map-panel-bottom">
+                            <h3>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;vertical-align:middle;margin-right:6px;">
+                                    <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+                                    <line x1="9" y1="3" x2="9" y2="18"></line>
+                                    <line x1="15" y1="6" x2="15" y2="21"></line>
+                                </svg>
+                                Map Preview
+                            </h3>
+                            <div id="googleMapContainer" style="width:100%;height:400px;border-radius:6px;overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow);">
+                                <iframe id="googleMapIframe" width="100%" height="100%" frameborder="0" style="border:0;" allowfullscreen loading="lazy"
+                                    referrerpolicy="no-referrer-when-downgrade"
+                                    src="https://www.google.com/maps?q=22.599368,72.817903&hl=es;z=16&output=embed">
+                                </iframe>
+                            </div>
+                        </div>
+
+                        <!-- Image Preview Panel -->
+                        <div class="preview-panel">
+                            <h3>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;vertical-align:middle;margin-right:6px;">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                    <polyline points="21 15 16 10 5 21"></polyline>
+                                </svg>
+                                Image Preview
+                            </h3>
+                            <div class="image-preview" style="position:relative;background:var(--background);padding:8px;border-radius:6px;">
+                                <img id="currentImagePreview" src="" alt="Current image" style="width:100%;display:block;border-radius:4px;max-height:300px;object-fit:contain;">
+                                <div id="bannerOverlay" style="position:absolute;bottom:8px;left:8px;right:8px;background:linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.6));color:#fff;z-index:2;display:none;border-bottom-left-radius:4px;border-bottom-right-radius:4px;"></div>
+                                <p id="currentImageName" style="margin-top:6px;font-size:0.75rem;text-align:center;"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loadingOverlay" style="display: none;">
+            <div class="spinner"></div>
+            <p id="loadingText">Processing...</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
